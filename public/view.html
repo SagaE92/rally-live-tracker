@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Live Map View</title>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <style>
+    body { margin: 0; font-family: system-ui, sans-serif; background: #111; color: #eee; }
+    #map { height: 80vh; }
+    .controls { padding: 1rem; }
+    input { padding: 0.3rem; }
+  </style>
+</head>
+<body>
+  <div id="map"></div>
+  <div class="controls">
+    Backend URL: <input id="backend" value="http://localhost:5000" style="width:220px;">
+    <button onclick="startPolling()">Refresh now</button>
+    <span id="status">Waiting...</span>
+  </div>
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script>
+    const map = L.map('map').setView([48.8566, 2.3522], 13);
+    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+      attribution: '© OpenStreetMap'
+    }).addTo(map);
+    const markers = {};
+    const statusEl = document.getElementById('status');
+    const backendEl = document.getElementById('backend');
+
+    async function fetchPositions() {
+      try {
+        const res = await fetch(backendEl.value + '/positions');
+        const data = await res.json();
+        statusEl.textContent = Object.keys(data).length + ' device(s)';
+        for (const [id, pos] of Object.entries(data)) {
+          if (markers[id]) {
+            markers[id].setLatLng([pos.lat, pos.lon]);
+          } else {
+            markers[id] = L.marker([pos.lat, pos.lon]).addTo(map).bindPopup(id);
+          }
+        }
+        if (Object.keys(data).length === 1) {
+          const first = Object.values(data)[0];
+          map.setView([first.lat, first.lon], 15);
+        }
+      } catch (e) {
+        statusEl.textContent = 'Error: ' + e.message;
+      }
+    }
+
+    function startPolling() {
+      fetchPositions();
+      setInterval(fetchPositions, 3000);
+    }
+    startPolling();
+  </script>
+</body>
+</html>
