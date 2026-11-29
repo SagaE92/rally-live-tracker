@@ -1,90 +1,36 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en">
 <head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
-  <title>Track Location</title>
-  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
-  <style>
-    body { margin: 0; font-family: system-ui, sans-serif; background: #111; color: #eee; }
-    #map { height: 60vh; }
-    .controls { padding: 1rem; }
-    button { padding: 0.8rem 1.5rem; font-size: 1rem; background: #f90; border: none; border-radius: 8px; color: #000; font-weight: bold; }
-    button:disabled { opacity: 0.5; }
-    #status { margin-top: 1rem; }
-    .error { color: #f66; }
-  </style>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Phone Tracker · Rally Live Tracker</title>
+  <link rel="stylesheet" href="/styles.css">
+  <script src="/common.js" defer></script>
+  <script src="/tracker.js" defer></script>
 </head>
 <body>
-  <div id="map"></div>
-  <div class="controls">
-    <button id="startBtn">Start Tracking</button>
-    <button id="stopBtn" disabled>Stop</button>
-    <div id="status">Ready. Allow location access when prompted.</div>
-    <p>Device ID: <input id="deviceId" value="device1" style="padding:0.3rem; width:120px;"></p>
-    <p>Backend URL: <input id="backend" value="http://localhost:5000" style="padding:0.3rem; width:220px;"></p>
-  </div>
-  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
-  <script>
-    const map = L.map('map').setView([48.8566, 2.3522], 13);
-    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
-      attribution: '© OpenStreetMap'
-    }).addTo(map);
-    let marker = null;
-    let watchId = null;
-    const startBtn = document.getElementById('startBtn');
-    const stopBtn = document.getElementById('stopBtn');
-    const statusEl = document.getElementById('status');
-    const deviceIdEl = document.getElementById('deviceId');
-    const backendEl = document.getElementById('backend');
-
-    function updateStatus(msg, isError = false) {
-      statusEl.textContent = msg;
-      statusEl.className = isError ? 'error' : '';
-    }
-
-    async function sendPosition(pos) {
-      const { latitude, longitude } = pos.coords;
-      if (marker) marker.setLatLng([latitude, longitude]);
-      else marker = L.marker([latitude, longitude]).addTo(map).bindPopup('You');
-      map.setView([latitude, longitude], 16);
-      try {
-        await fetch(backendEl.value + '/update', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            id: deviceIdEl.value,
-            lat: latitude,
-            lon: longitude,
-            time: Date.now()
-          })
-        });
-        updateStatus(`Sent: ${latitude.toFixed(5)}, ${longitude.toFixed(5)}`);
-      } catch (e) {
-        updateStatus('Backend error: ' + e.message + ' (is the Python server running?)', true);
-      }
-    }
-
-    startBtn.onclick = () => {
-      if (!navigator.geolocation) {
-        updateStatus('Geolocation not supported', true);
-        return;
-      }
-      startBtn.disabled = true;
-      stopBtn.disabled = false;
-      updateStatus('Tracking...');
-      watchId = navigator.geolocation.watchPosition(sendPosition, (err) => {
-        updateStatus('GPS error: ' + err.message, true);
-      }, { enableHighAccuracy: true, maximumAge: 5000, timeout: 10000 });
-    };
-
-    stopBtn.onclick = () => {
-      if (watchId) navigator.geolocation.clearWatch(watchId);
-      watchId = null;
-      startBtn.disabled = false;
-      stopBtn.disabled = true;
-      updateStatus('Stopped');
-    };
-  </script>
+  <main class="shell">
+    <header>
+      <h1>Phone tracker</h1>
+      <p>Keep Chrome in the foreground and the screen on.</p>
+    </header>
+    <section class="panel">
+      <div class="status-line"><span id="gps-dot" class="dot"></span><span id="gps-status">GPS stopped</span></div>
+      <div class="status-line"><span id="server-dot" class="dot"></span><span id="server-status">Connecting to server…</span></div>
+      <div class="actions">
+        <button id="start" class="primary">Start tracking</button>
+        <button id="stop" class="danger" disabled>Stop</button>
+      </div>
+      <div class="grid">
+        <div class="stat"><div class="label">Speed</div><div id="speed" class="value">—</div></div>
+        <div class="stat"><div class="label">GPS accuracy</div><div id="accuracy" class="value">—</div></div>
+        <div class="stat"><div class="label">Last GPS fix</div><div id="fix-time" class="value">—</div></div>
+        <div class="stat"><div class="label">Queued / sent</div><div id="counts" class="value">0 / 0</div></div>
+        <div class="stat"><div class="label">Coordinates</div><div id="coordinates" class="value">—</div></div>
+        <div class="stat"><div class="label">Wake lock</div><div id="wake-lock" class="value">Not active</div></div>
+      </div>
+      <p id="message" class="notice">Tap Start, allow precise location, and leave this page visible.</p>
+    </section>
+  </main>
 </body>
 </html>
